@@ -1,0 +1,411 @@
+
+<!DOCTYPE html>
+<html>
+	<head>
+		<meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+		<title>handlers: Go Coverage Report</title>
+		<style>
+			body {
+				background: black;
+				color: rgb(80, 80, 80);
+			}
+			body, pre, #legend span {
+				font-family: Menlo, monospace;
+				font-weight: bold;
+			}
+			#topbar {
+				background: black;
+				position: fixed;
+				top: 0; left: 0; right: 0;
+				height: 42px;
+				border-bottom: 1px solid rgb(80, 80, 80);
+			}
+			#content {
+				margin-top: 50px;
+			}
+			#nav, #legend {
+				float: left;
+				margin-left: 10px;
+			}
+			#legend {
+				margin-top: 12px;
+			}
+			#nav {
+				margin-top: 10px;
+			}
+			#legend span {
+				margin: 0 5px;
+			}
+			.cov0 { color: rgb(192, 0, 0) }
+.cov1 { color: rgb(128, 128, 128) }
+.cov2 { color: rgb(116, 140, 131) }
+.cov3 { color: rgb(104, 152, 134) }
+.cov4 { color: rgb(92, 164, 137) }
+.cov5 { color: rgb(80, 176, 140) }
+.cov6 { color: rgb(68, 188, 143) }
+.cov7 { color: rgb(56, 200, 146) }
+.cov8 { color: rgb(44, 212, 149) }
+.cov9 { color: rgb(32, 224, 152) }
+.cov10 { color: rgb(20, 236, 155) }
+
+		</style>
+	</head>
+	<body>
+		<div id="topbar">
+			<div id="nav">
+				<select id="files">
+				
+				<option value="file0">github.com/chyngyz-sydykov/go-rating/application/handlers/handlers.go (100.0%)</option>
+				
+				<option value="file1">github.com/chyngyz-sydykov/go-rating/application/handlers/ratingHandler.go (95.7%)</option>
+				
+				<option value="file2">github.com/chyngyz-sydykov/go-rating/infrastructure/db/db.go (80.0%)</option>
+				
+				<option value="file3">github.com/chyngyz-sydykov/go-rating/infrastructure/logger/logger.go (100.0%)</option>
+				
+				<option value="file4">github.com/chyngyz-sydykov/go-rating/internal/rating/repository.go (50.0%)</option>
+				
+				<option value="file5">github.com/chyngyz-sydykov/go-rating/internal/rating/service.go (86.7%)</option>
+				
+				<option value="file6">github.com/chyngyz-sydykov/go-rating/internal/rating/validator.go (100.0%)</option>
+				
+				</select>
+			</div>
+			<div id="legend">
+				<span>not tracked</span>
+			
+				<span class="cov0">not covered</span>
+				<span class="cov8">covered</span>
+			
+			</div>
+		</div>
+		<div id="content">
+		
+		<pre class="file" id="file0" style="display: none">package handlers
+
+import (
+        "github.com/chyngyz-sydykov/go-rating/infrastructure/logger"
+        "google.golang.org/grpc/codes"
+)
+
+type CommonHandler struct {
+        logger logger.LoggerInterface
+}
+
+const INVALID_REQUEST string = "INVALID_REQUEST"
+const RESOURCE_NOT_FOUND string = "RESOURCE_NOT_FOUND"
+const SERVER_ERROR string = "SERVER_ERROR"
+
+func NewCommonHandler(logger logger.LoggerInterface) *CommonHandler <span class="cov8" title="1">{
+
+        return &amp;CommonHandler{logger: logger}
+}</span>
+
+func (c *CommonHandler) HandleError(statusCode codes.Code, err error) <span class="cov8" title="1">{
+        c.logger.LogError(statusCode, err)
+}</span>
+</pre>
+		
+		<pre class="file" id="file1" style="display: none">package handlers
+
+import (
+        "context"
+        "errors"
+        "fmt"
+        "log"
+
+        my_error "github.com/chyngyz-sydykov/go-rating/error"
+        "github.com/chyngyz-sydykov/go-rating/infrastructure/db/models"
+        "github.com/chyngyz-sydykov/go-rating/internal/rating"
+        pb "github.com/chyngyz-sydykov/go-rating/proto/rating"
+        "google.golang.org/grpc/codes"
+        "google.golang.org/grpc/status"
+)
+
+type RatingHandler struct {
+        pb.RatingServiceServer
+        service       rating.RatingServiceInterface
+        commonHandler CommonHandler
+}
+
+func NewRatingHandler(service rating.RatingServiceInterface, commonHandler CommonHandler) *RatingHandler <span class="cov8" title="1">{
+        return &amp;RatingHandler{
+                service:       service,
+                commonHandler: commonHandler,
+        }
+}</span>
+func (handler *RatingHandler) SaveRating(ctx context.Context, req *pb.SaveRatingRequest) (*pb.SaveRatingResponse, error) <span class="cov8" title="1">{
+        log.Printf("SaveRating request")
+        rating := &amp;models.Rating{
+                BookId:  int64(req.BookId),
+                Rating:  int(req.Rating),
+                Comment: req.Comment,
+        }
+
+        err := handler.service.Create(rating)
+        if err != nil </span><span class="cov8" title="1">{
+                handler.commonHandler.HandleError(codes.InvalidArgument, err)
+                return nil, status.Error(codes.InvalidArgument, "resource value(s) is invalid")
+        }</span>
+
+        <span class="cov8" title="1">ratingResponse := &amp;pb.Rating{
+                RatingId: rating.ID.String(),
+                BookId:   int32(rating.BookId),
+                Rating:   int32(rating.Rating),
+                Comment:  rating.Comment,
+        }
+
+        return &amp;pb.SaveRatingResponse{Rating: ratingResponse}, nil</span>
+}
+func (handler *RatingHandler) GetRatings(ctx context.Context, req *pb.GetRatingsRequest) (*pb.GetRatingsResponse, error) <span class="cov8" title="1">{
+        log.Printf("GetRatings request")
+        bookId := req.BookId
+        ratings, err := handler.service.GetByBookID(int(bookId))
+        if err != nil </span><span class="cov8" title="1">{
+                if errors.Is(err, my_error.ErrInvalidArgument) </span><span class="cov8" title="1">{
+                        return nil, status.Errorf(codes.InvalidArgument, "book with ID %d is invalid", bookId)
+                }</span>
+                <span class="cov0" title="0">return nil, status.Errorf(codes.Unknown, "unknown error %s", err)</span>
+        }
+
+        <span class="cov8" title="1">fmt.Println(ratings)
+
+        // Convert []pb.Rating to []*pb.Rating
+        ratingList := handler.mapGormToGrpcObject(ratings)
+        return &amp;pb.GetRatingsResponse{Ratings: ratingList}, nil</span>
+}
+
+func (*RatingHandler) mapGormToGrpcObject(ratings []models.Rating) []*pb.Rating <span class="cov8" title="1">{
+        ratingsPtr := make([]*pb.Rating, len(ratings))
+        for i := range ratings </span><span class="cov8" title="1">{
+                ratingsPtr[i] = &amp;pb.Rating{
+                        RatingId: ratings[i].ID.String(),
+                        BookId:   int32(ratings[i].BookId),
+                        Rating:   int32(ratings[i].Rating),
+                        Comment:  ratings[i].Comment,
+                }
+        }</span>
+        <span class="cov8" title="1">return ratingsPtr</span>
+}
+</pre>
+		
+		<pre class="file" id="file2" style="display: none">package db
+
+import (
+        "fmt"
+        "log"
+
+        "github.com/chyngyz-sydykov/go-rating/infrastructure/config"
+        "github.com/chyngyz-sydykov/go-rating/infrastructure/db/models"
+        "gorm.io/driver/postgres"
+        "gorm.io/gorm"
+)
+
+type DBInstance struct {
+        *gorm.DB
+}
+
+var db *gorm.DB
+
+func InitializeDatabase(dbConfig *config.DBConfig) (*gorm.DB, error) <span class="cov8" title="1">{
+        dsn := fmt.Sprintf("host=%s user=%s password=%s dbname=%s port=%s sslmode=disable",
+                dbConfig.Host, dbConfig.Username, dbConfig.Password, dbConfig.Name, dbConfig.Port)
+        var err error
+
+        db, err = gorm.Open(postgres.Open(dsn), &amp;gorm.Config{})
+        if err != nil </span><span class="cov0" title="0">{
+                log.Fatal("failed to connect database:", err)
+        }</span>
+
+        <span class="cov8" title="1">return db, nil</span>
+}
+
+func Migrate() <span class="cov8" title="1">{
+        err := db.AutoMigrate(&amp;models.Rating{})
+        if err != nil </span><span class="cov0" title="0">{
+                log.Fatal("failed to run migration:", err)
+        }</span>
+        <span class="cov8" title="1">log.Println("Migration completed successfully.")</span>
+}
+</pre>
+		
+		<pre class="file" id="file3" style="display: none">package logger
+
+import (
+        "log"
+        "os"
+
+        "google.golang.org/grpc/codes"
+)
+
+type Logger struct {
+}
+
+type LoggerInterface interface {
+        LogError(statusCode codes.Code, err error)
+}
+
+func NewLogger() *Logger <span class="cov8" title="1">{
+        return &amp;Logger{}
+}</span>
+
+func (l *Logger) LogError(statusCode codes.Code, err error) <span class="cov8" title="1">{
+        errorLog := log.New(os.Stderr, "ERROR: ", log.Ldate|log.Ltime)
+        errorLog.Printf("status code: %d, error: %s", statusCode, err.Error())
+}</span>
+</pre>
+		
+		<pre class="file" id="file4" style="display: none">package rating
+
+import (
+        "github.com/chyngyz-sydykov/go-rating/infrastructure/db/models"
+
+        "gorm.io/gorm"
+)
+
+type RatingRepositoryInterface interface {
+        GetByBookID(bookId int) ([]models.Rating, error)
+        GetByID(id int) (models.Rating, error)
+        Create(rating *models.Rating) error
+}
+
+type RatingRepository struct {
+        db *gorm.DB
+}
+
+func NewRatingRepository(db *gorm.DB) *RatingRepository <span class="cov8" title="1">{
+        return &amp;RatingRepository{db: db}
+}</span>
+
+func (repository *RatingRepository) GetByID(id int) (models.Rating, error) <span class="cov0" title="0">{
+        var rating models.Rating
+        if err := repository.db.First(&amp;rating, id).Error; err != nil </span><span class="cov0" title="0">{
+                return rating, err
+        }</span>
+        <span class="cov0" title="0">return rating, nil</span>
+}
+
+func (repository *RatingRepository) GetByBookID(bookId int) ([]models.Rating, error) <span class="cov8" title="1">{
+        var ratings []models.Rating
+        if err := repository.db.Where("book_id = ?", bookId).Order("ID desc").Find(&amp;ratings).Error; err != nil </span><span class="cov0" title="0">{
+                return ratings, err
+        }</span>
+        <span class="cov8" title="1">return ratings, nil</span>
+}
+
+func (repository *RatingRepository) Create(rating *models.Rating) error <span class="cov8" title="1">{
+        return repository.db.Create(&amp;rating).Error
+}</span>
+</pre>
+		
+		<pre class="file" id="file5" style="display: none">package rating
+
+import (
+        "github.com/chyngyz-sydykov/go-rating/infrastructure/db/models"
+        "gorm.io/gorm"
+)
+
+type RatingServiceInterface interface {
+        GetByID(id int) (models.Rating, error)
+        GetByBookID(bookId int) ([]models.Rating, error)
+        Create(rating *models.Rating) error
+}
+
+type RatingService struct {
+        repository RatingRepositoryInterface
+        validator  RatingValidator
+}
+
+func NewRatingService(db *gorm.DB) *RatingService <span class="cov8" title="1">{
+
+        repository := NewRatingRepository(db)
+        validator := NewRatingValidator()
+
+        return &amp;RatingService{
+                repository: repository,
+                validator:  *validator,
+        }
+}</span>
+
+func (service *RatingService) GetByID(id int) (models.Rating, error) <span class="cov0" title="0">{
+        return models.Rating{}, nil
+}</span>
+
+func (service *RatingService) GetByBookID(bookId int) ([]models.Rating, error) <span class="cov8" title="1">{
+        err := service.validator.validateBookId(bookId)
+        if err != nil </span><span class="cov8" title="1">{
+                return nil, err
+        }</span>
+
+        <span class="cov8" title="1">ratings, err := service.repository.GetByBookID(bookId)
+        if err != nil </span><span class="cov0" title="0">{
+                return ratings, err
+        }</span>
+        <span class="cov8" title="1">return ratings, err</span>
+}
+
+func (service *RatingService) Create(rating *models.Rating) error <span class="cov8" title="1">{
+        err := service.validator.validateRating(rating.Rating)
+        if err != nil </span><span class="cov8" title="1">{
+                return err
+        }</span>
+        <span class="cov8" title="1">return service.repository.Create(rating)</span>
+}
+</pre>
+		
+		<pre class="file" id="file6" style="display: none">package rating
+
+import my_error "github.com/chyngyz-sydykov/go-rating/error"
+
+type RatingValidator struct {
+}
+
+func NewRatingValidator() *RatingValidator <span class="cov8" title="1">{
+        return &amp;RatingValidator{}
+}</span>
+
+func (ratingValidator *RatingValidator) validateBookId(bookId int) error <span class="cov8" title="1">{
+        if bookId &lt;= 0 </span><span class="cov8" title="1">{
+                return my_error.ErrInvalidArgument
+        }</span>
+        <span class="cov8" title="1">return nil</span>
+}
+
+func (ratingValidator *RatingValidator) validateRating(rating int) error <span class="cov8" title="1">{
+        if rating &lt; 1 || rating &gt; 5 </span><span class="cov8" title="1">{
+                return my_error.ErrInvalidArgument
+        }</span>
+        <span class="cov8" title="1">return nil</span>
+}
+</pre>
+		
+		</div>
+	</body>
+	<script>
+	(function() {
+		var files = document.getElementById('files');
+		var visible;
+		files.addEventListener('change', onChange, false);
+		function select(part) {
+			if (visible)
+				visible.style.display = 'none';
+			visible = document.getElementById(part);
+			if (!visible)
+				return;
+			files.value = part;
+			visible.style.display = 'block';
+			location.hash = part;
+		}
+		function onChange() {
+			select(files.value);
+			window.scrollTo(0, 0);
+		}
+		if (location.hash != "") {
+			select(location.hash.substr(1));
+		}
+		if (!visible) {
+			select("file0");
+		}
+	})();
+	</script>
+</html>
