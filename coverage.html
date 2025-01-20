@@ -63,11 +63,13 @@
 				
 				<option value="file3">github.com/chyngyz-sydykov/go-rating/infrastructure/logger/logger.go (100.0%)</option>
 				
-				<option value="file4">github.com/chyngyz-sydykov/go-rating/internal/rating/repository.go (50.0%)</option>
+				<option value="file4">github.com/chyngyz-sydykov/go-rating/infrastructure/messagebroker/rabbitmq.go (0.0%)</option>
 				
-				<option value="file5">github.com/chyngyz-sydykov/go-rating/internal/rating/service.go (86.7%)</option>
+				<option value="file5">github.com/chyngyz-sydykov/go-rating/internal/rating/repository.go (50.0%)</option>
 				
-				<option value="file6">github.com/chyngyz-sydykov/go-rating/internal/rating/validator.go (100.0%)</option>
+				<option value="file6">github.com/chyngyz-sydykov/go-rating/internal/rating/service.go (78.3%)</option>
+				
+				<option value="file7">github.com/chyngyz-sydykov/go-rating/internal/rating/validator.go (100.0%)</option>
 				
 				</select>
 			</div>
@@ -255,7 +257,103 @@ func (l *Logger) LogError(statusCode codes.Code, err error) <span class="cov8" t
 }</span>
 </pre>
 		
-		<pre class="file" id="file4" style="display: none">package rating
+		<pre class="file" id="file4" style="display: none">package messagebroker
+
+import (
+        "context"
+        "encoding/json"
+        "fmt"
+        "log"
+        "time"
+
+        amqp "github.com/rabbitmq/amqp091-go"
+)
+
+type RabbitMQPublisher struct {
+        conn      *amqp.Connection
+        url       string
+        queueName string
+}
+
+func NewRabbitMQPublisher(url, queueName string) (MessageBrokerInterface, error) <span class="cov0" title="0">{
+        conn, err := amqp.Dial(url)
+        if err != nil </span><span class="cov0" title="0">{
+                return nil, fmt.Errorf("failed to connect to RabbitMQ: %w", err)
+        }</span>
+        <span class="cov0" title="0">return &amp;RabbitMQPublisher{
+                conn:      conn,
+                url:       url,
+                queueName: queueName,
+        }, nil</span>
+}
+
+func (publisher *RabbitMQPublisher) InitializeMessageBroker() <span class="cov0" title="0">{
+        publisher.createQueue()
+}</span>
+
+func (publisher *RabbitMQPublisher) createQueue() error <span class="cov0" title="0">{
+        ch, err := publisher.conn.Channel()
+        if err != nil </span><span class="cov0" title="0">{
+                return fmt.Errorf("failed to open a channel: %w", err)
+        }</span>
+        <span class="cov0" title="0">defer ch.Close()
+
+        // Declare the queue
+        _, err = ch.QueueDeclare(
+                publisher.queueName, // name
+                true,                // durable
+                false,               // auto-delete
+                false,               // exclusive
+                false,               // no-wait
+                nil,                 // arguments
+        )
+        if err != nil </span><span class="cov0" title="0">{
+                return fmt.Errorf("failed to declare queue: %w", err)
+        }</span>
+        <span class="cov0" title="0">return nil</span>
+}
+
+func (publisher *RabbitMQPublisher) Publish(message interface{}) error <span class="cov0" title="0">{
+        ch, err := publisher.conn.Channel()
+        if err != nil </span><span class="cov0" title="0">{
+                return fmt.Errorf("failed to open a channel: %w", err)
+        }</span>
+        <span class="cov0" title="0">defer ch.Close()
+
+        body, err := json.Marshal(message)
+        if err != nil </span><span class="cov0" title="0">{
+                return fmt.Errorf("failed to marshal message: %w", err)
+        }</span>
+
+        <span class="cov0" title="0">ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+        defer cancel()
+
+        // Publish the message
+        err = ch.PublishWithContext(ctx,
+                "",                  // exchange
+                publisher.queueName, // routing key
+                false,               // mandatory
+                false,               // immediate
+                amqp.Publishing{
+                        ContentType: "application/json",
+                        Body:        body,
+                })
+        if err != nil </span><span class="cov0" title="0">{
+                return fmt.Errorf("failed to publish message: %w", err)
+        }</span>
+
+        <span class="cov0" title="0">log.Printf("[x] Sent to queue %s: %s\n", publisher.queueName, body)
+        return nil</span>
+}
+
+func (publisher *RabbitMQPublisher) Close() <span class="cov0" title="0">{
+        if publisher.conn != nil </span><span class="cov0" title="0">{
+                publisher.conn.Close()
+        }</span>
+}
+</pre>
+		
+		<pre class="file" id="file5" style="display: none">package rating
 
 import (
         "github.com/chyngyz-sydykov/go-rating/infrastructure/db/models"
@@ -298,12 +396,18 @@ func (repository *RatingRepository) Create(rating *models.Rating) error <span cl
 }</span>
 </pre>
 		
-		<pre class="file" id="file5" style="display: none">package rating
+		<pre class="file" id="file6" style="display: none">package rating
 
 import (
+        "fmt"
+        "time"
+
         "github.com/chyngyz-sydykov/go-rating/infrastructure/db/models"
+        "github.com/chyngyz-sydykov/go-rating/infrastructure/messagebroker"
         "gorm.io/gorm"
 )
+
+const BOOKRATED_EVENT_NAME = "bookRated"
 
 type RatingServiceInterface interface {
         GetByID(id int) (models.Rating, error)
@@ -312,18 +416,23 @@ type RatingServiceInterface interface {
 }
 
 type RatingService struct {
-        repository RatingRepositoryInterface
-        validator  RatingValidator
+        repository    RatingRepositoryInterface
+        messageBroker messagebroker.MessageBrokerInterface
+        validator     RatingValidator
 }
 
-func NewRatingService(db *gorm.DB) *RatingService <span class="cov8" title="1">{
+func NewRatingService(
+        db *gorm.DB,
+        messageBrokerPublisher messagebroker.MessageBrokerInterface,
+) *RatingService <span class="cov8" title="1">{
 
         repository := NewRatingRepository(db)
         validator := NewRatingValidator()
 
         return &amp;RatingService{
-                repository: repository,
-                validator:  *validator,
+                repository:    repository,
+                validator:     *validator,
+                messageBroker: messageBrokerPublisher,
         }
 }</span>
 
@@ -349,11 +458,31 @@ func (service *RatingService) Create(rating *models.Rating) error <span class="c
         if err != nil </span><span class="cov8" title="1">{
                 return err
         }</span>
-        <span class="cov8" title="1">return service.repository.Create(rating)</span>
+        <span class="cov8" title="1">err = service.repository.Create(rating)
+        if err != nil </span><span class="cov0" title="0">{
+                return err
+        }</span>
+        <span class="cov8" title="1">return service.publishMessage(rating, BOOKRATED_EVENT_NAME)</span>
+}
+
+func (service *RatingService) publishMessage(rating *models.Rating, event string) error <span class="cov8" title="1">{
+
+        bookMessage := BookMessage{
+                BookId:   int(rating.BookId),
+                EditedAt: time.Now(),
+                Event:    event,
+        }
+
+        if err := service.messageBroker.Publish(bookMessage); err != nil </span><span class="cov0" title="0">{
+                err := fmt.Errorf("failed to publish event: %v", err)
+                return err
+
+        }</span>
+        <span class="cov8" title="1">return nil</span>
 }
 </pre>
 		
-		<pre class="file" id="file6" style="display: none">package rating
+		<pre class="file" id="file7" style="display: none">package rating
 
 import my_error "github.com/chyngyz-sydykov/go-rating/error"
 
