@@ -57,13 +57,13 @@
 				
 				<option value="file0">github.com/chyngyz-sydykov/go-rating/application/handlers/handlers.go (100.0%)</option>
 				
-				<option value="file1">github.com/chyngyz-sydykov/go-rating/application/handlers/ratingHandler.go (95.7%)</option>
+				<option value="file1">github.com/chyngyz-sydykov/go-rating/application/handlers/ratingHandler.go (88.0%)</option>
 				
 				<option value="file2">github.com/chyngyz-sydykov/go-rating/infrastructure/db/db.go (80.0%)</option>
 				
 				<option value="file3">github.com/chyngyz-sydykov/go-rating/infrastructure/logger/logger.go (100.0%)</option>
 				
-				<option value="file4">github.com/chyngyz-sydykov/go-rating/infrastructure/messagebroker/rabbitmq.go (0.0%)</option>
+				<option value="file4">github.com/chyngyz-sydykov/go-rating/infrastructure/messagebroker/rabbitmq.go (82.8%)</option>
 				
 				<option value="file5">github.com/chyngyz-sydykov/go-rating/internal/rating/repository.go (50.0%)</option>
 				
@@ -113,7 +113,6 @@ func (c *CommonHandler) HandleError(statusCode codes.Code, err error) <span clas
 import (
         "context"
         "errors"
-        "fmt"
         "log"
 
         my_error "github.com/chyngyz-sydykov/go-rating/error"
@@ -160,20 +159,20 @@ func (handler *RatingHandler) SaveRating(ctx context.Context, req *pb.SaveRating
         return &amp;pb.SaveRatingResponse{Rating: ratingResponse}, nil</span>
 }
 func (handler *RatingHandler) GetRatings(ctx context.Context, req *pb.GetRatingsRequest) (*pb.GetRatingsResponse, error) <span class="cov8" title="1">{
-        log.Printf("GetRatings request")
         bookId := req.BookId
         ratings, err := handler.service.GetByBookID(int(bookId))
         if err != nil </span><span class="cov8" title="1">{
                 if errors.Is(err, my_error.ErrInvalidArgument) </span><span class="cov8" title="1">{
-                        return nil, status.Errorf(codes.InvalidArgument, "book with ID %d is invalid", bookId)
+                        err := status.Errorf(codes.InvalidArgument, "book with ID %d is invalid", bookId)
+                        handler.commonHandler.HandleError(codes.InvalidArgument, err)
+                        return nil, err
                 }</span>
-                <span class="cov0" title="0">return nil, status.Errorf(codes.Unknown, "unknown error %s", err)</span>
+                <span class="cov0" title="0">err := status.Errorf(codes.Unknown, "unknown error %s", err)
+                handler.commonHandler.HandleError(codes.InvalidArgument, err)
+                return nil, err</span>
         }
 
-        <span class="cov8" title="1">fmt.Println(ratings)
-
-        // Convert []pb.Rating to []*pb.Rating
-        ratingList := handler.mapGormToGrpcObject(ratings)
+        <span class="cov8" title="1">ratingList := handler.mapGormToGrpcObject(ratings)
         return &amp;pb.GetRatingsResponse{Ratings: ratingList}, nil</span>
 }
 
@@ -275,28 +274,28 @@ type RabbitMQPublisher struct {
         queueName string
 }
 
-func NewRabbitMQPublisher(url, queueName string) (MessageBrokerInterface, error) <span class="cov0" title="0">{
+func NewRabbitMQPublisher(url, queueName string) (MessageBrokerInterface, error) <span class="cov8" title="1">{
         conn, err := amqp.Dial(url)
-        if err != nil </span><span class="cov0" title="0">{
+        if err != nil </span><span class="cov8" title="1">{
                 return nil, fmt.Errorf("failed to connect to RabbitMQ: %w", err)
         }</span>
-        <span class="cov0" title="0">return &amp;RabbitMQPublisher{
+        <span class="cov8" title="1">return &amp;RabbitMQPublisher{
                 conn:      conn,
                 url:       url,
                 queueName: queueName,
         }, nil</span>
 }
 
-func (publisher *RabbitMQPublisher) InitializeMessageBroker() <span class="cov0" title="0">{
+func (publisher *RabbitMQPublisher) InitializeMessageBroker() <span class="cov8" title="1">{
         publisher.createQueue()
 }</span>
 
-func (publisher *RabbitMQPublisher) createQueue() error <span class="cov0" title="0">{
+func (publisher *RabbitMQPublisher) createQueue() error <span class="cov8" title="1">{
         ch, err := publisher.conn.Channel()
         if err != nil </span><span class="cov0" title="0">{
                 return fmt.Errorf("failed to open a channel: %w", err)
         }</span>
-        <span class="cov0" title="0">defer ch.Close()
+        <span class="cov8" title="1">defer ch.Close()
 
         // Declare the queue
         _, err = ch.QueueDeclare(
@@ -310,22 +309,22 @@ func (publisher *RabbitMQPublisher) createQueue() error <span class="cov0" title
         if err != nil </span><span class="cov0" title="0">{
                 return fmt.Errorf("failed to declare queue: %w", err)
         }</span>
-        <span class="cov0" title="0">return nil</span>
+        <span class="cov8" title="1">return nil</span>
 }
 
-func (publisher *RabbitMQPublisher) Publish(message interface{}) error <span class="cov0" title="0">{
+func (publisher *RabbitMQPublisher) Publish(message interface{}) error <span class="cov8" title="1">{
         ch, err := publisher.conn.Channel()
         if err != nil </span><span class="cov0" title="0">{
                 return fmt.Errorf("failed to open a channel: %w", err)
         }</span>
-        <span class="cov0" title="0">defer ch.Close()
+        <span class="cov8" title="1">defer ch.Close()
 
         body, err := json.Marshal(message)
         if err != nil </span><span class="cov0" title="0">{
                 return fmt.Errorf("failed to marshal message: %w", err)
         }</span>
 
-        <span class="cov0" title="0">ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+        <span class="cov8" title="1">ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
         defer cancel()
 
         // Publish the message
@@ -342,12 +341,12 @@ func (publisher *RabbitMQPublisher) Publish(message interface{}) error <span cla
                 return fmt.Errorf("failed to publish message: %w", err)
         }</span>
 
-        <span class="cov0" title="0">log.Printf("[x] Sent to queue %s: %s\n", publisher.queueName, body)
+        <span class="cov8" title="1">log.Printf("[x] Sent to queue %s: %s\n", publisher.queueName, body)
         return nil</span>
 }
 
-func (publisher *RabbitMQPublisher) Close() <span class="cov0" title="0">{
-        if publisher.conn != nil </span><span class="cov0" title="0">{
+func (publisher *RabbitMQPublisher) Close() <span class="cov8" title="1">{
+        if publisher.conn != nil </span><span class="cov8" title="1">{
                 publisher.conn.Close()
         }</span>
 }
