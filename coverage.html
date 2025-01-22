@@ -57,7 +57,7 @@
 				
 				<option value="file0">github.com/chyngyz-sydykov/go-rating/application/handlers/handlers.go (100.0%)</option>
 				
-				<option value="file1">github.com/chyngyz-sydykov/go-rating/application/handlers/ratingHandler.go (88.0%)</option>
+				<option value="file1">github.com/chyngyz-sydykov/go-rating/application/handlers/ratingHandler.go (88.5%)</option>
 				
 				<option value="file2">github.com/chyngyz-sydykov/go-rating/infrastructure/db/db.go (80.0%)</option>
 				
@@ -65,9 +65,9 @@
 				
 				<option value="file4">github.com/chyngyz-sydykov/go-rating/infrastructure/messagebroker/rabbitmq.go (82.8%)</option>
 				
-				<option value="file5">github.com/chyngyz-sydykov/go-rating/internal/rating/repository.go (50.0%)</option>
+				<option value="file5">github.com/chyngyz-sydykov/go-rating/internal/rating/repository.go (83.3%)</option>
 				
-				<option value="file6">github.com/chyngyz-sydykov/go-rating/internal/rating/service.go (78.3%)</option>
+				<option value="file6">github.com/chyngyz-sydykov/go-rating/internal/rating/service.go (81.8%)</option>
 				
 				<option value="file7">github.com/chyngyz-sydykov/go-rating/internal/rating/validator.go (100.0%)</option>
 				
@@ -159,6 +159,7 @@ func (handler *RatingHandler) SaveRating(ctx context.Context, req *pb.SaveRating
         return &amp;pb.SaveRatingResponse{Rating: ratingResponse}, nil</span>
 }
 func (handler *RatingHandler) GetRatings(ctx context.Context, req *pb.GetRatingsRequest) (*pb.GetRatingsResponse, error) <span class="cov8" title="1">{
+        log.Printf("GetRatings request")
         bookId := req.BookId
         ratings, err := handler.service.GetByBookID(int(bookId))
         if err != nil </span><span class="cov8" title="1">{
@@ -362,7 +363,6 @@ import (
 
 type RatingRepositoryInterface interface {
         GetByBookID(bookId int) ([]models.Rating, error)
-        GetByID(id int) (models.Rating, error)
         Create(rating *models.Rating) error
 }
 
@@ -373,14 +373,6 @@ type RatingRepository struct {
 func NewRatingRepository(db *gorm.DB) *RatingRepository <span class="cov8" title="1">{
         return &amp;RatingRepository{db: db}
 }</span>
-
-func (repository *RatingRepository) GetByID(id int) (models.Rating, error) <span class="cov0" title="0">{
-        var rating models.Rating
-        if err := repository.db.First(&amp;rating, id).Error; err != nil </span><span class="cov0" title="0">{
-                return rating, err
-        }</span>
-        <span class="cov0" title="0">return rating, nil</span>
-}
 
 func (repository *RatingRepository) GetByBookID(bookId int) ([]models.Rating, error) <span class="cov8" title="1">{
         var ratings []models.Rating
@@ -409,7 +401,6 @@ import (
 const BOOKRATED_EVENT_NAME = "bookRated"
 
 type RatingServiceInterface interface {
-        GetByID(id int) (models.Rating, error)
         GetByBookID(bookId int) ([]models.Rating, error)
         Create(rating *models.Rating) error
 }
@@ -433,10 +424,6 @@ func NewRatingService(
                 validator:     *validator,
                 messageBroker: messageBrokerPublisher,
         }
-}</span>
-
-func (service *RatingService) GetByID(id int) (models.Rating, error) <span class="cov0" title="0">{
-        return models.Rating{}, nil
 }</span>
 
 func (service *RatingService) GetByBookID(bookId int) ([]models.Rating, error) <span class="cov8" title="1">{
